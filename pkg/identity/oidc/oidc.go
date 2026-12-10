@@ -61,6 +61,11 @@ type Provider struct {
 
 	overwriteIDTokenOnRefresh bool
 
+	// clientAssertionFile, when set, holds the path of a JWT, such as a
+	// Kubernetes projected service account token, sent as an RFC 7523 client
+	// assertion in place of the client secret.
+	clientAssertionFile string
+
 	mu       sync.Mutex
 	provider *go_oidc.Provider
 }
@@ -108,6 +113,7 @@ func New(ctx context.Context, o *oauth.Options, options ...Option) (*Provider, e
 	}, options...)...)
 	p.accessTokenAllowedAudiences = o.AccessTokenAllowedAudiences
 	p.overwriteIDTokenOnRefresh = o.OverwriteIDTokenOnRefresh
+	p.clientAssertionFile = o.ClientAssertionFile
 	return p, nil
 }
 
@@ -205,6 +211,12 @@ func (p *Provider) exchange(ctx context.Context, code string, oa *oauth2.Config)
 		}
 	}
 
+	ctx, err := p.withClientAssertion(ctx, oa)
+	if err != nil {
+		span.SetStatus(codes.Error, err.Error())
+		return nil, err
+	}
+
 	// Exchange converts an authorization code into a token.
 	oauth2Token, err := oa.Exchange(ctx, code, opts...)
 	if err != nil {
@@ -248,7 +260,12 @@ func (p *Provider) Refresh(ctx context.Context, t *oauth2.Token, v identity.Stat
 		return nil, err
 	}
 
-	newToken, err := Refresh(ctx, oa, t)
+	tokenCtx, err := p.withClientAssertion(ctx, oa)
+	if err != nil {
+		return nil, err
+	}
+
+	newToken, err := Refresh(tokenCtx, oa, t)
 	if err != nil {
 		return nil, err
 	}
@@ -295,6 +312,9 @@ func (p *Provider) Revoke(ctx context.Context, t *oauth2.Token) error {
 	// https://developer.okta.com/docs/reference/api/oidc/#client-secret
 	// https://developers.onelogin.com/openid-connect/api/revoke-session
 	params.Add("client_id", oa.ClientID)
+	if p.clientAssertionFile != "" {
+		return p.revokeWithClientAssertion(ctx, params)
+	}
 	params.Add("client_secret", oa.ClientSecret)
 
 	err = httputil.Do(ctx, http.MethodPost, p.RevocationURL, version.UserAgent(), nil, params, nil)
@@ -354,7 +374,17 @@ func (p *Provider) GetOauthConfig() (*oauth2.Config, error) {
 	if err != nil {
 		return nil, err
 	}
-	return p.cfg.getOauthConfig(pp), nil
+	oa := p.cfg.getOauthConfig(pp)
+	if p.clientAssertionFile != "" {
+		// The assertion is added to the form by withClientAssertion. Send the
+		// client_id in the form too, and never an Authorization header: a
+		// request must use a single client authentication method.
+		c := *oa
+		c.ClientSecret = ""
+		c.Endpoint.AuthStyle = oauth2.AuthStyleInParams
+		oa = &c
+	}
+	return oa, nil
 }
 
 // SignOut uses the EndSessionURL endpoint to allow a logout session to be initiated.
@@ -417,7 +447,11 @@ func (p *Provider) DeviceAccessToken(ctx context.Context, da *oauth2.DeviceAuthR
 	ctx, span := trace.Continue(ctx, "oidc: DeviceAccessToken")
 	defer span.End()
 	token, err := p.authenticate(ctx, v, func(oa *oauth2.Config) (*oauth2.Token, error) {
-		return oa.DeviceAccessToken(ctx, da)
+		tokenCtx, err := p.withClientAssertion(ctx, oa)
+		if err != nil {
+			return nil, err
+		}
+		return oa.DeviceAccessToken(tokenCtx, da)
 	})
 	if err != nil {
 		span.SetStatus(codes.Error, err.Error())

@@ -6852,6 +6852,18 @@
               "defaultValue": ""
             },
             {
+              "name": "idp_client_assertion_file",
+              "description": "Path of a JWT, such as a Kubernetes projected service account token, sent\nto the identity provider as an RFC 7523 client assertion in place of\nidp_client_secret. Read again for every token request. Only supported\nwith idp_provider \"oidc\".",
+              "label": "optional",
+              "type": "string",
+              "longType": "string",
+              "fullType": "string",
+              "ismap": false,
+              "isoneof": true,
+              "oneofdecl": "_idp_client_assertion_file",
+              "defaultValue": ""
+            },
+            {
               "name": "idp_provider",
               "description": "Identity provider name (\"oidc\", \"okta\", \"auth0\", \"google\", \"azure\", …).\nSelects which IdP integration Pomerium uses.",
               "label": "optional",

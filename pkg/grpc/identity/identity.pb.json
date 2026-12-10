@@ -200,6 +200,18 @@
               "isoneof": true,
               "oneofdecl": "_access_token_allowed_audiences",
               "defaultValue": ""
+            },
+            {
+              "name": "client_assertion_file",
+              "description": "client_assertion_file is the path of a JWT sent as an RFC 7523 client\nassertion in place of client_secret.",
+              "label": "",
+              "type": "string",
+              "longType": "string",
+              "fullType": "string",
+              "ismap": false,
+              "isoneof": false,
+              "oneofdecl": "",
+              "defaultValue": ""
             }
           ]
         },

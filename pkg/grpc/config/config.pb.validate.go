@@ -4681,6 +4681,10 @@ func (m *Settings) validate(all bool) error {
 		// no validation rules for IdpClientSecret
 	}
 
+	if m.IdpClientAssertionFile != nil {
+		// no validation rules for IdpClientAssertionFile
+	}
+
 	if m.IdpProvider != nil {
 		// no validation rules for IdpProvider
 	}

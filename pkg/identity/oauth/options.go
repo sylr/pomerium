@@ -22,6 +22,10 @@ type Options struct {
 	ClientID string
 	// ClientSecret is the application's secret.
 	ClientSecret string
+	// ClientAssertionFile is the path of a JWT, such as a Kubernetes projected
+	// service account token, sent as an RFC 7523 client assertion in place of
+	// ClientSecret. The file is read again for every token request.
+	ClientAssertionFile string
 	// RedirectURL is the URL to redirect users going through
 	// the OAuth flow, after the resource owner's URLs.
 	RedirectURL *url.URL

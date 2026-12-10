@@ -79,6 +79,9 @@ func NewAuthenticator(ctx context.Context, tracerProvider oteltrace.TracerProvid
 	if o.ProviderName == "" {
 		return nil, fmt.Errorf("identity: provider is not defined")
 	}
+	if err := validateClientAssertion(&o); err != nil {
+		return nil, err
+	}
 
 	ctx = context.WithValue(ctx, oauth2.HTTPClient, &http.Client{
 		Transport: otelhttp.NewTransport(nil,
@@ -97,6 +100,26 @@ func NewAuthenticator(ctx context.Context, tracerProvider oteltrace.TracerProvid
 	return ctor(ctx, &o)
 }
 
+// validateClientAssertion checks that a client assertion file, when set, is
+// the only client credential, comes with a client ID, which oauth2 would
+// otherwise leave out of the token request, and is used with the generic
+// OIDC provider, the only one that supports it.
+func validateClientAssertion(o *oauth.Options) error {
+	if o.ClientAssertionFile == "" {
+		return nil
+	}
+	if o.ProviderName != oidc.Name {
+		return fmt.Errorf("identity: client assertion is not supported by provider %q", o.ProviderName)
+	}
+	if o.ClientSecret != "" {
+		return fmt.Errorf("identity: client assertion cannot be used with a client secret")
+	}
+	if o.ClientID == "" {
+		return fmt.Errorf("identity: client assertion requires a client ID")
+	}
+	return nil
+}
+
 func GetIdentityProvider(
 	ctx context.Context,
 	tracerProvider oteltrace.TracerProvider,
@@ -110,6 +133,7 @@ func GetIdentityProvider(
 		ProviderURL:               idp.GetUrl(),
 		ClientID:                  idp.GetClientId(),
 		ClientSecret:              idp.GetClientSecret(),
+		ClientAssertionFile:       idp.GetClientAssertionFile(),
 		Scopes:                    idp.GetScopes(),
 		AuthCodeOptions:           idp.GetRequestParams(),
 		OverwriteIDTokenOnRefresh: overwriteIDTokenOnRefresh,

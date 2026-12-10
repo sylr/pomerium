@@ -5058,6 +5058,16 @@ components:
             - "null"
           title: idp_client_secret
           description: OAuth2 client secret for the identity provider.
+        idpClientAssertionFile:
+          type:
+            - string
+            - "null"
+          title: idp_client_assertion_file
+          description: |-
+            Path of a JWT, such as a Kubernetes projected service account token, sent
+             to the identity provider as an RFC 7523 client assertion in place of
+             idp_client_secret. Read again for every token request. Only supported
+             with idp_provider "oidc".
         idpProvider:
           type:
             - string

@@ -148,9 +148,14 @@ type Options struct {
 
 	// Identity provider configuration variables as specified by RFC6749
 	// https://openid.net/specs/openid-connect-basic-1_0.html#RFC6749
-	ClientID                       string    `mapstructure:"idp_client_id" yaml:"idp_client_id,omitempty"`
-	ClientSecret                   string    `mapstructure:"idp_client_secret" yaml:"idp_client_secret,omitempty"`
-	ClientSecretFile               string    `mapstructure:"idp_client_secret_file" yaml:"idp_client_secret_file,omitempty"`
+	ClientID         string `mapstructure:"idp_client_id" yaml:"idp_client_id,omitempty"`
+	ClientSecret     string `mapstructure:"idp_client_secret" yaml:"idp_client_secret,omitempty"`
+	ClientSecretFile string `mapstructure:"idp_client_secret_file" yaml:"idp_client_secret_file,omitempty"`
+	// ClientAssertionFile is the path of a JWT, such as a Kubernetes projected
+	// service account token, that authenticates Pomerium to the identity
+	// provider in place of a client secret (RFC 7523 client assertion).
+	// The file is read again for every token request.
+	ClientAssertionFile            string    `mapstructure:"idp_client_assertion_file" yaml:"idp_client_assertion_file,omitempty"`
 	Provider                       string    `mapstructure:"idp_provider" yaml:"idp_provider,omitempty"`
 	ProviderURL                    string    `mapstructure:"idp_provider_url" yaml:"idp_provider_url,omitempty"`
 	Scopes                         []string  `mapstructure:"idp_scopes" yaml:"idp_scopes,omitempty"`
@@ -662,6 +667,10 @@ func (o *Options) Validate() error {
 
 	if o.PolicyFile != "" {
 		return errors.New("config: policy file setting is deprecated")
+	}
+
+	if err := o.validateClientAssertion(); err != nil {
+		return err
 	}
 	if err := o.parsePolicy(); err != nil {
 		return fmt.Errorf("config: failed to parse policy: %w", err)
@@ -1606,6 +1615,7 @@ func (o *Options) ApplySettings(ctx context.Context, certsIndex *cryptutil.Certi
 	set(&o.CookieSameSite, settings.CookieSameSite)
 	set(&o.ClientID, settings.IdpClientId)
 	set(&o.ClientSecret, settings.IdpClientSecret)
+	set(&o.ClientAssertionFile, settings.IdpClientAssertionFile)
 	set(&o.Provider, settings.IdpProvider)
 	set(&o.ProviderURL, settings.IdpProviderUrl)
 	setSlice(&o.Scopes, settings.Scopes)
@@ -1731,6 +1741,7 @@ func (o *Options) ToProto() *configpb.Config {
 	copySrcToOptionalDest(&settings.CookieSameSite, &o.CookieSameSite)
 	copySrcToOptionalDest(&settings.IdpClientId, &o.ClientID)
 	copySrcToOptionalDest(&settings.IdpClientSecret, valueOrFromFileBase64(o.ClientSecret, o.ClientSecretFile))
+	copySrcToOptionalDest(&settings.IdpClientAssertionFile, &o.ClientAssertionFile)
 	copySrcToOptionalDest(&settings.IdpProvider, &o.Provider)
 	copySrcToOptionalDest(&settings.IdpProviderUrl, &o.ProviderURL)
 	settings.Scopes = o.Scopes

@@ -2,6 +2,8 @@ package config
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"slices"
 
 	oteltrace "go.opentelemetry.io/otel/trace"
@@ -10,6 +12,7 @@ import (
 	identitypb "github.com/pomerium/pomerium/pkg/grpc/identity"
 	"github.com/pomerium/pomerium/pkg/identity"
 	"github.com/pomerium/pomerium/pkg/identity/oauth/github"
+	"github.com/pomerium/pomerium/pkg/identity/oidc"
 	"github.com/pomerium/pomerium/pkg/identity/oidc/hosted"
 )
 
@@ -50,6 +53,7 @@ func (o *Options) GetIdentityProviderForPolicy(policy *Policy) (*identitypb.Prov
 		AuthenticateServiceUrl: authenticateURL.String(),
 		ClientId:               o.ClientID,
 		ClientSecret:           clientSecret,
+		ClientAssertionFile:    o.ClientAssertionFile,
 		Type:                   o.Provider,
 		Scopes:                 o.Scopes,
 		Url:                    o.ProviderURL,
@@ -67,6 +71,7 @@ func (o *Options) GetIdentityProviderForPolicy(policy *Policy) (*identitypb.Prov
 		}
 		if policy.IDPClientSecret != "" {
 			idp.ClientSecret = policy.IDPClientSecret
+			idp.ClientAssertionFile = ""
 		}
 		if v := policy.IDPAccessTokenAllowedAudiences; v != nil {
 			idp.AccessTokenAllowedAudiences = &identitypb.Provider_StringList{
@@ -113,4 +118,21 @@ func (o *Options) GetAuthenticator(ctx context.Context, tracerProvider oteltrace
 
 	return identity.GetIdentityProvider(ctx, tracerProvider, idp, redirectURL,
 		o.RuntimeFlags[RuntimeFlagRefreshSessionAtIDTokenExpiration])
+}
+
+// validateClientAssertion checks that a client assertion file, when set, is
+// the only client credential and is used with a provider that supports it.
+func (o *Options) validateClientAssertion() error {
+	if o.ClientAssertionFile == "" {
+		return nil
+	}
+	if o.ClientSecret != "" || o.ClientSecretFile != "" {
+		return errors.New("config: idp_client_assertion_file cannot be used with idp_client_secret or idp_client_secret_file")
+	}
+	// The provider may be set by another source (YAML or the settings API)
+	// and is then checked when the merged configuration is validated.
+	if o.Provider != "" && o.Provider != oidc.Name {
+		return fmt.Errorf("config: idp_client_assertion_file is only supported with idp_provider %q", oidc.Name)
+	}
+	return nil
 }

@@ -21,6 +21,9 @@ message Provider {
   string              url            = 7;
   map<string, string> request_params = 8;
   optional StringList access_token_allowed_audiences = 10;
+  // client_assertion_file is the path of a JWT sent as an RFC 7523 client
+  // assertion in place of client_secret.
+  string client_assertion_file = 12;
 }
 
 message Profile {

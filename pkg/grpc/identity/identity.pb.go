@@ -34,8 +34,11 @@ type Provider struct {
 	Url                         string                 `protobuf:"bytes,7,opt,name=url,proto3" json:"url,omitempty"`
 	RequestParams               map[string]string      `protobuf:"bytes,8,rep,name=request_params,json=requestParams,proto3" json:"request_params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	AccessTokenAllowedAudiences *Provider_StringList   `protobuf:"bytes,10,opt,name=access_token_allowed_audiences,json=accessTokenAllowedAudiences,proto3,oneof" json:"access_token_allowed_audiences,omitempty"`
-	unknownFields               protoimpl.UnknownFields
-	sizeCache                   protoimpl.SizeCache
+	// client_assertion_file is the path of a JWT sent as an RFC 7523 client
+	// assertion in place of client_secret.
+	ClientAssertionFile string `protobuf:"bytes,12,opt,name=client_assertion_file,json=clientAssertionFile,proto3" json:"client_assertion_file,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *Provider) Reset() {
@@ -136,6 +139,13 @@ func (x *Provider) GetAccessTokenAllowedAudiences() *Provider_StringList {
 		return x.AccessTokenAllowedAudiences
 	}
 	return nil
+}
+
+func (x *Provider) GetClientAssertionFile() string {
+	if x != nil {
+		return x.ClientAssertionFile
+	}
+	return ""
 }
 
 type Profile struct {
@@ -254,7 +264,7 @@ var File_identity_proto protoreflect.FileDescriptor
 
 const file_identity_proto_rawDesc = "" +
 	"\n" +
-	"\x0eidentity.proto\x12\x11pomerium.identity\x1a\x1cgoogle/protobuf/struct.proto\"\xc8\x04\n" +
+	"\x0eidentity.proto\x12\x11pomerium.identity\x1a\x1cgoogle/protobuf/struct.proto\"\xfc\x04\n" +
 	"\bProvider\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x128\n" +
 	"\x18authenticate_service_url\x18\t \x01(\tR\x16authenticateServiceUrl\x12\x1b\n" +
@@ -266,7 +276,8 @@ const file_identity_proto_rawDesc = "" +
 	"\x03url\x18\a \x01(\tR\x03url\x12U\n" +
 	"\x0erequest_params\x18\b \x03(\v2..pomerium.identity.Provider.RequestParamsEntryR\rrequestParams\x12p\n" +
 	"\x1eaccess_token_allowed_audiences\x18\n" +
-	" \x01(\v2&.pomerium.identity.Provider.StringListH\x00R\x1baccessTokenAllowedAudiences\x88\x01\x01\x1a$\n" +
+	" \x01(\v2&.pomerium.identity.Provider.StringListH\x00R\x1baccessTokenAllowedAudiences\x88\x01\x01\x122\n" +
+	"\x15client_assertion_file\x18\f \x01(\tR\x13clientAssertionFile\x1a$\n" +
 	"\n" +
 	"StringList\x12\x16\n" +
 	"\x06values\x18\x01 \x03(\tR\x06values\x1a@\n" +

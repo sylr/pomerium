@@ -58,6 +58,59 @@ func TestOptions_GetIdentityProviderForPolicy(t *testing.T) {
 	assert.Equal(t, perPolicyAccessTokenAllowedAudiences, idp.AccessTokenAllowedAudiences.GetValues())
 }
 
+func TestOptions_ClientAssertionFile(t *testing.T) {
+	t.Parallel()
+
+	newOptions := func() *Options {
+		return &Options{
+			AuthenticateURLString: "https://authenticate.example.com",
+			ClientID:              "client-id",
+			ClientAssertionFile:   "/var/run/secrets/tokens/dex/token",
+			Provider:              oidc.Name,
+			ProviderURL:           "https://dex.example.com",
+		}
+	}
+	opts := newOptions()
+	require.NoError(t, opts.validateClientAssertion())
+
+	idp, err := opts.GetIdentityProviderForPolicy(nil)
+	require.NoError(t, err)
+	assert.Equal(t, "/var/run/secrets/tokens/dex/token", idp.ClientAssertionFile)
+	assert.Empty(t, idp.ClientSecret)
+
+	// A route that sets its own client ID keeps the assertion.
+	idp, err = opts.GetIdentityProviderForPolicy(&Policy{IDPClientID: "other-client"})
+	require.NoError(t, err)
+	assert.Equal(t, "/var/run/secrets/tokens/dex/token", idp.ClientAssertionFile)
+
+	// A route that sets its own client secret uses it instead of the assertion.
+	idp, err = opts.GetIdentityProviderForPolicy(&Policy{IDPClientSecret: "route-secret"})
+	require.NoError(t, err)
+	assert.Empty(t, idp.ClientAssertionFile)
+	assert.Equal(t, "route-secret", idp.ClientSecret)
+
+	for _, tc := range []struct {
+		name string
+		edit func(o *Options)
+		err  string
+	}{
+		{"with client secret", func(o *Options) { o.ClientSecret = "secret" }, "cannot be used with idp_client_secret"},
+		{"with client secret file", func(o *Options) { o.ClientSecretFile = "/secret" }, "cannot be used with idp_client_secret"},
+		{"unsupported provider", func(o *Options) { o.Provider = "okta" }, `only supported with idp_provider "oidc"`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			o := newOptions()
+			tc.edit(o)
+			assert.ErrorContains(t, o.validateClientAssertion(), tc.err)
+		})
+	}
+
+	// A settings record may set the file while the provider comes from YAML.
+	o := newOptions()
+	o.Provider = ""
+	assert.NoError(t, o.validateClientAssertion())
+}
+
 func TestPoliciesWithDifferentAudiencesShareProviderID(t *testing.T) {
 	// ENG-2977: routes with different idp_access_token_allowed_audiences but the
 	// same IdP should produce the same provider ID so users don't get forced to

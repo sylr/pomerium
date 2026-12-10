@@ -991,6 +991,11 @@ message Settings {
   optional string idp_client_id = 22;
   // OAuth2 client secret for the identity provider.
   optional string idp_client_secret = 23 [(sensitive) = true];
+  // Path of a JWT, such as a Kubernetes projected service account token, sent
+  // to the identity provider as an RFC 7523 client assertion in place of
+  // idp_client_secret. Read again for every token request. Only supported
+  // with idp_provider "oidc".
+  optional string idp_client_assertion_file = 195;
   // Identity provider name ("oidc", "okta", "auth0", "google", "azure", …).
   // Selects which IdP integration Pomerium uses.
   optional string idp_provider = 24;
